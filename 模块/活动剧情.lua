@@ -75,19 +75,32 @@ function p.main(frame)
     local levels = palette(hex)
     local label = mw.text.trim(frame.args["简称"] or "")
     if label == "" then label = name end
-    -- 每期一行，前三个全角竖线分隔字段。星号表示原条目的加粗标记。
     local events, ids = {}, {}
-    for raw in (frame.args["记录"] or ""):gmatch("[^\r\n]+") do
+    local function add(n, grade, title, story)
+        if not n or not n:match("^%d+$") or not story or title == "" or story == "" then
+            error("请检查第" .. (#ids+1) .. "条，格式为 |期数|分级|活动名称|剧情描述")
+        end
+        local id = tonumber(n)
+        if events[id] then error("重复的活动期数：" .. n) end
+        local key = grade:sub(-1) == "*"
+        if key then grade = grade:sub(1,-2) end
+        events[id] = {level=grade, title=title, story=story, key=key}
+        table.insert(ids,id)
+    end
+
+    -- 由 MediaWiki 解析位置参数，保留模板和内链内部的竖线。
+    local args = frame.args
+    local i = 1
+    while args[i] ~= nil do
+        add(mw.text.trim(args[i]), mw.text.trim(args[i+1] or ""),
+            mw.text.trim(args[i+2] or ""), mw.text.trim(args[i+3] or ""))
+        i = i + 4
+    end
+    -- 兼容旧版记录参数。
+    for raw in (args["记录"] or ""):gmatch("[^\r\n]+") do
         local line = mw.text.trim(raw)
         if line ~= "" then
-            local n, grade, title, story = line:match("^(%d+)%s*｜%s*(.-)%s*｜%s*(.-)%s*｜%s*(.+)$")
-            if not n or title == "" then error("请检查第" .. (#ids+1) .. "行，格式为 期数｜分级｜名称｜剧情") end
-            local id = tonumber(n)
-            if events[id] then error("重复的活动期数：" .. n) end
-            local key = grade:sub(-1) == "*"
-            if key then grade = grade:sub(1,-2) end
-            events[id] = {level=grade, title=title, story=story, key=key}
-            table.insert(ids,id)
+            add(line:match("^(%d+)%s*｜%s*(.-)%s*｜%s*(.-)%s*｜%s*(.+)$"))
         end
     end
     if #ids == 0 then error("请填写活动记录") end
