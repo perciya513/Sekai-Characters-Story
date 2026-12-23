@@ -37,7 +37,7 @@
 复制下面的模板，把角色名、简称和剧情内容换掉就行。以星乃一歌为例：
 
 ```wikitext
-{{#invoke:世界计划/活动剧情|main
+{{#invoke:Sekai-Characters-Story|main
 |角色=星乃一歌
 |简称=一歌
 |期数|分级|活动名称|剧情描述
