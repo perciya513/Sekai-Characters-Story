@@ -1,5 +1,5 @@
 local p = {}
--- 代表色取自萌娘百科《世界计划》角色导航表。新增角色时可在此补充。
+-- 代表色取自萌娘百科《世界计划》角色导航表。
 local colors = {
     ["初音未来"] = "#33CCBB",
     ["镜音铃"] = "#FFCC11",
@@ -33,29 +33,41 @@ local function palette(hex)
     if not hex:match("^#%x%x%x%x%x%x$") then error("配色请填六位色值，如 #FFDD44") end
     hex = hex:upper()
     local light, lum = "#", 0
+    local mid, midLum = "#", 0
     for i, weight in ipairs({0.2126, 0.7152, 0.0722}) do
         local v = tonumber(hex:sub(i*2, i*2+1), 16)
         light = light .. string.format("%02X", math.floor(v*0.4 + 153.5))
+        mid = mid .. string.format("%02X", math.floor(v*0.7 + 76.5))
         local c = v/255
         lum = lum + weight * (c <= 0.04045 and c/12.92 or ((c+0.055)/1.055)^2.4)
+        local m = (v*0.7 + 76.5)/255
+        midLum = midLum + weight * (m <= 0.04045 and m/12.92 or ((m+0.055)/1.055)^2.4)
     end
     local ink = lum > 0.179 and "#000000" or "#FFFFFF"
+    local midInk = midLum > 0.179 and "#000000" or "#FFFFFF"
     local dark = "#222222"
-    if hex == "#FFDD44" then ink, light, dark = "#594800", "#FFF2B3", "#735A00" end
+    if hex == "#FFDD44" then midInk, light, mid, dark = "#594800", "#FFF2B3", "#FFE77C", "#735A00" end
     return {
-        ["关键"] = {1, hex, ink, "bold"},
-        ["重要"] = {2, light, dark, "bold"},
-        ["登场"] = {3, "#F2F2F2", "#555555", "normal"},
+        ["核心"] = {1, hex, ink, "bold"},
+        ["关键"] = {2, mid, midInk, "bold"},
+        ["重要"] = {3, light, dark, "bold"},
+        ["登场"] = {4, "#F2F2F2", "#555555", "normal"},
     }
 end
 local history = "世界计划 缤纷舞台！ feat. 初音未来/历史活动#"
-
-local function appendRow(out, levels, id, event)
+local function appendRow(out, levels, id, event, hex)
     local level = levels[event.level]
-    if not level then error("第" .. id .. "期的分级应为关键、重要或登场") end
+    if not level then error("第" .. id .. "期的分级应为核心、关键、重要或登场") end
+    local target = event.target or (history .. id)
     local title = event.title
-    local link = "[[" .. (event.target or (history .. id)) .. "|" .. title .. "]]"
-    if event.key then link = "'''" .. link .. "'''" end
+    local display = title
+    if event.level == "核心" then
+        display = "<b>" .. display .. "</b>"
+    end
+    if event.banner then
+        display = '<span style="color:' .. hex .. ';">' .. display .. "</span>"
+    end
+    local link = "[[" .. target .. "|" .. display .. "]]"
 
     table.insert(out, "|-")
     table.insert(out, '| style="text-align:center;" | ' .. id)
@@ -82,9 +94,10 @@ function p.main(frame)
         end
         local id = tonumber(n)
         if events[id] then error("重复的活动期数：" .. n) end
-        local key = grade:sub(-1) == "*"
-        if key then grade = grade:sub(1,-2) end
-        events[id] = {level=grade, title=title, story=story, key=key}
+        local banner = grade:sub(-1) == "*"
+        if banner then grade = grade:sub(1,-2) end
+        if grade == "核心" then banner = true end
+        events[id] = {level=grade, title=title, story=story, banner=banner}
         table.insert(ids,id)
     end
 
@@ -96,7 +109,7 @@ function p.main(frame)
             mw.text.trim(args[i+2] or ""), mw.text.trim(args[i+3] or ""))
         i = i + 4
     end
-    -- 兼容旧版记录参数。
+    -- 兼容全角字符。
     for raw in (args["记录"] or ""):gmatch("[^\r\n]+") do
         local line = mw.text.trim(raw)
         if line ~= "" then
@@ -108,10 +121,13 @@ function p.main(frame)
 
     local out = {
         [=[
-以下按日服活动举办顺序排列。活动名称加粗表示以@为Banner的游戏内关键剧情（Key Story）。下列分级仅供查阅参考。
-* '''关键'''：集中描写@，或涉及其重要经历、心境转变与重大选择。
+以下按日服活动举办顺序排列。活动名称改色表示此活动以@为主角。下列分级仅供查阅参考。
+* '''核心'''：角色@的箱活。以@这一角色为核心，一般涉及其重要经历、心境转变与重大选择。活动名称为粗体。
+* '''关键'''：主要描写@，或涉及其较为重要的经历和选择。
 * '''重要'''：补充@的性格、人际关系或成长经历，或由该角色推动剧情发展。
 * '''登场'''：主要为日常互动或短暂出场。
+
+点击相关分类可以切换到该分类的升降序排列
 
 {| class="wikitable sortable" style="width:100%;margin:0;"
 ! data-sort-type="number" style="width:8%;" | 期数
@@ -120,7 +136,7 @@ function p.main(frame)
 ! class="unsortable" | 剧情记录]=]
     }
     out[1] = out[1]:gsub("@", function() return label end)
-    for _, id in ipairs(ids) do appendRow(out, levels, id, events[id]) end
+    for _, id in ipairs(ids) do appendRow(out, levels, id, events[id], hex) end
     table.insert(out, "|}")
     return frame:expandTemplate{title="Hide", args={["标题"]="活动剧情", ["内容"]="\n"..table.concat(out,"\n").."\n"}}
 end
